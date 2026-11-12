@@ -1,16 +1,17 @@
-import { PrismaClient } from "@prisma/client";
+import * as bcrypt from "bcryptjs";
+import { PrismaClient, Role } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
 const genres = [
-    { name: "Science Fiction", slug: "science-fiction" },
-    { name: "Fantasy", slug: "fantasy" },
-    { name: "Mystery", slug: "mystery" },
-    { name: "Non-Fiction", slug: "non-fiction" },
+  { name: "Science Fiction", slug: "science-fiction" },
+  { name: "Fantasy", slug: "fantasy" },
+  { name: "Mystery", slug: "mystery" },
+  { name: "Non-Fiction", slug: "non-fiction" },
 ];
 
 const books = [
-  //Science Fiction
+  // Science Fiction
   { title: "Dune", author: "Frank Herbert", isbn: "9780441013593", genre: "science-fiction" },
   { title: "Neuromancer", author: "William Gibson", isbn: "9780441569595", genre: "science-fiction" },
   { title: "The Left Hand of Darkness", author: "Ursula K. Le Guin", isbn: "9780441478125", genre: "science-fiction" },
@@ -33,38 +34,83 @@ const books = [
 ];
 
 async function main() {
-    const genreIds: Record<string, number> = {};
-    for (const g of genres) {
-        const genre = await prisma.genre.upsert({
-            where: { slug: g.slug },
-            update: {},
-            create: g,
-        });
-        genreIds[genre.slug] = genre.id;
-    }
+  const genreIds: Record<string, number> = {};
+  for (const g of genres) {
+    const genre = await prisma.genre.upsert({
+      where: { slug: g.slug },
+      update: {},
+      create: g,
+    });
+    genreIds[genre.slug] = genre.id;
+  }
 
-    for (const b of books) {
-        await prisma.book.upsert({
-            where: { isbn: b.isbn },
-            update: {},
-            create: {
-                title: b.title,
-                author: b.author,
-                isbn: b.isbn,
-                totalCopies: 3,
-                availableCopies: 3,
-                genreId: genreIds[b.genre],
-            },
-        });
-    }
+  for (const b of books) {
+    await prisma.book.upsert({
+      where: { isbn: b.isbn },
+      update: {},
+      create: {
+        title: b.title,
+        author: b.author,
+        isbn: b.isbn,
+        totalCopies: 3,
+        availableCopies: 3,
+        genreId: genreIds[b.genre],
+      },
+    });
+  }
 
-    console.log('Seeded ${genres.length} genres and ${books.length} books.');
+  // Seed sample users
+  const readerPassword = await bcrypt.hash("password123", 10);
+  const user = await prisma.user.upsert({
+    where: { email: "reader@example.com" },
+    update: {
+      password: readerPassword,
+      role: Role.PATRON,
+    },
+    create: {
+      email: "reader@example.com",
+      name: "Sample Reader",
+      password: readerPassword,
+      role: Role.PATRON,
+    },
+  });
+
+  const librarianPassword = await bcrypt.hash("librarian123", 10);
+  await prisma.user.upsert({
+    where: { email: "librarian@example.com" },
+    update: {
+      password: librarianPassword,
+      role: Role.LIBRARIAN,
+    },
+    create: {
+      email: "librarian@example.com",
+      name: "Head Librarian",
+      password: librarianPassword,
+      role: Role.LIBRARIAN,
+    },
+  });
+
+  // Sample reviews
+  const sampleBooks = await prisma.book.findMany({ take: 3, orderBy: { id: "asc" } });
+  for (const [i, book] of sampleBooks.entries()) {
+    await prisma.review.upsert({
+      where: { userId_bookId: { userId: user.id, bookId: book.id } },
+      update: {},
+      create: {
+        userId: user.id,
+        bookId: book.id,
+        rating: 5 - i,
+        comment: "Seeded sample review.",
+      },
+    });
+  }
+
+  console.log(`Seeded ${genres.length} genres, ${books.length} books, 2 users, and ${sampleBooks.length} reviews.`);
 }
 
 main()
-.catch((e) => {
+  .catch((e) => {
     console.error(e);
     process.exit(1);
-})
-.finally(() => prisma.$disconnect());
-
+  })
+  .finally(() => prisma.$disconnect());
