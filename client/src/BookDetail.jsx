@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useReadingList } from './context/ReadingListContext';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -8,6 +9,8 @@ export default function BookDetail() {
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const { isInReadingList, addBook, removeBook } = useReadingList();
 
   useEffect(() => {
     let isMounted = true;
@@ -78,6 +81,15 @@ export default function BookDetail() {
 
   const isAvailable = book.availableCopies > 0;
   const copiesOnLoan = Math.max(0, (book.totalCopies || 0) - (book.availableCopies || 0));
+  const inList = isInReadingList(book.id);
+
+  const handleToggleReadingList = () => {
+    if (inList) {
+      removeBook(book.id);
+    } else {
+      addBook(book);
+    }
+  };
 
   return (
     <div className="detail-container">
@@ -89,13 +101,23 @@ export default function BookDetail() {
 
       <article className="detail-card">
         <header className="detail-header">
-          <div className="detail-badges">
-            {book.genre?.name && (
-              <span className="genre-badge large">{book.genre.name}</span>
-            )}
-            <span className={`availability-badge large ${isAvailable ? 'available' : 'unavailable'}`}>
-              {isAvailable ? `${book.availableCopies} Copies Available` : 'Currently Unavailable'}
-            </span>
+          <div className="detail-header-top">
+            <div className="detail-badges">
+              {book.genre?.name && (
+                <span className="genre-badge large">{book.genre.name}</span>
+              )}
+              <span className={`availability-badge large ${isAvailable ? 'available' : 'unavailable'}`}>
+                {isAvailable ? `${book.availableCopies} Copies Available` : 'Currently Unavailable'}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className={`reading-list-action-btn ${inList ? 'in-list' : ''}`}
+              onClick={handleToggleReadingList}
+            >
+              {inList ? '✓ In Reading List' : '+ Add to Reading List'}
+            </button>
           </div>
 
           <h1 className="detail-title">{book.title}</h1>
