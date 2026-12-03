@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { ReadingListProvider } from './context/ReadingListContext';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -9,6 +9,8 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import SpaceBookingPage from './pages/SpaceBookingPage';
 import ReadingListPage from './pages/ReadingListPage';
+import AdminBorrowRequestsPage from './pages/AdminBorrowRequestsPage';
+import AdminBookingsPage from './pages/AdminBookingsPage';
 
 export default function App() {
   return (
@@ -28,6 +30,30 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <SpaceBookingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={['LIBRARIAN']}>
+                  <Navigate to="/admin/borrow-requests" replace />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/borrow-requests"
+              element={
+                <ProtectedRoute allowedRoles={['LIBRARIAN']}>
+                  <AdminBorrowRequestsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/bookings"
+              element={
+                <ProtectedRoute allowedRoles={['LIBRARIAN']}>
+                  <AdminBookingsPage />
                 </ProtectedRoute>
               }
             />

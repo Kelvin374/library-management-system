@@ -1,27 +1,24 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useReadingList } from '../context/ReadingListContext';
+import { getStoredToken, getStoredUser } from '../utils/api';
 
 export default function Navbar() {
   const { count } = useReadingList();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const token = localStorage.getItem('token');
-  const userJson = localStorage.getItem('user');
-  let user = null;
-  if (userJson) {
-    try {
-      user = JSON.parse(userJson);
-    } catch {
-      user = null;
-    }
-  }
+  const token = getStoredToken();
+  const user = getStoredUser();
+  const isLibrarian = user?.role === 'LIBRARIAN';
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     navigate('/login');
   };
+
+  const isActive = (path) => (location.pathname === path ? 'active' : '');
 
   return (
     <header className="app-header">
@@ -32,20 +29,37 @@ export default function Navbar() {
         </Link>
 
         <nav className="header-nav" aria-label="Main Navigation">
-          <Link to="/" className="nav-link">
+          <Link to="/" className={`nav-link ${isActive('/')}`}>
             Catalog
           </Link>
 
-          <Link to="/reading-list" className="nav-link reading-list-link">
+          <Link to="/reading-list" className={`nav-link reading-list-link ${isActive('/reading-list')}`}>
             <span>Reading List</span>
             <span className="reading-list-badge" aria-label={`${count} books in reading list`}>
               {count}
             </span>
           </Link>
 
-          <Link to="/space-booking" className="nav-link">
+          <Link to="/space-booking" className={`nav-link ${isActive('/space-booking')}`}>
             Book a Space
           </Link>
+
+          {token && isLibrarian && (
+            <div className="nav-admin-group">
+              <Link
+                to="/admin/borrow-requests"
+                className={`nav-link admin-nav-link ${isActive('/admin/borrow-requests')}`}
+              >
+                Borrow Requests
+              </Link>
+              <Link
+                to="/admin/bookings"
+                className={`nav-link admin-nav-link ${isActive('/admin/bookings')}`}
+              >
+                Manage Bookings
+              </Link>
+            </div>
+          )}
 
           {token ? (
             <div className="nav-auth-group">

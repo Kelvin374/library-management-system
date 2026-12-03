@@ -1,33 +1,46 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { apiFetch } from '../utils/api';
 
-const AVAILABLE_SPACES = [
-  { id: 'quiet-pod-1', name: 'Quiet Study Pod 1 (Floor 1)' },
-  { id: 'quiet-pod-2', name: 'Quiet Study Pod 2 (Floor 1)' },
-  { id: 'group-room-a', name: 'Group Study Room A - 6 People (Floor 2)' },
-  { id: 'group-room-b', name: 'Group Study Room B - 8 People (Floor 2)' },
-  { id: 'multimedia-studio', name: 'Multimedia & Audio Studio (Floor 3)' },
-  { id: 'conference-hall', name: 'Conference & Seminar Hall (Floor 3)' },
-  { id: 'silent-carrel', name: 'Silent Individual Research Carrel (Floor 4)' },
+const FALLBACK_SPACES = [
+  { id: 1, name: 'Quiet Study Pod 1', location: 'Floor 1', capacity: 1 },
+  { id: 2, name: 'Quiet Study Pod 2', location: 'Floor 1', capacity: 1 },
+  { id: 3, name: 'Group Study Room A', location: 'Floor 2', capacity: 6 },
+  { id: 4, name: 'Group Study Room B', location: 'Floor 2', capacity: 8 },
+  { id: 5, name: 'Multimedia & Audio Studio', location: 'Floor 3', capacity: 4 },
+  { id: 6, name: 'Conference & Seminar Hall', location: 'Floor 3', capacity: 30 },
+  { id: 7, name: 'Silent Individual Research Carrel', location: 'Floor 4', capacity: 1 },
 ];
 
 export default function SpaceBookingPage() {
+  const [spaces, setSpaces] = useState(FALLBACK_SPACES);
   const [space, setSpace] = useState('');
   const [date, setDate] = useState('');
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
   const [attendees, setAttendees] = useState(1);
   const [purpose, setPurpose] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [bookingSuccess, setBookingSuccess] = useState(null);
 
-  // Today's date in YYYY-MM-DD for min date attribute
   const today = new Date().toISOString().split('T')[0];
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    apiFetch('/spaces')
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setSpaces(data);
+        }
+      })
+      .catch(() => {
+        // Keep fallback spaces if API is unreachable on load
+      });
+  }, []);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
 
-    // Validate inputs
     if (!space) {
       setError('Please select a space to book.');
       return;
@@ -45,36 +58,40 @@ export default function SpaceBookingPage() {
       return;
     }
 
-    const selectedSpaceObj = AVAILABLE_SPACES.find((s) => s.id === space);
-    const spaceName = selectedSpaceObj ? selectedSpaceObj.name : space;
-
-    const newBooking = {
-      id: `BK-${Date.now().toString().slice(-6)}`,
-      space,
-      spaceName,
-      date,
-      startTime,
-      endTime,
-      attendees,
-      purpose: purpose.trim() || 'General Study',
-      createdAt: new Date().toISOString(),
-    };
-
-    // Save locally
+    setSubmitting(true);
     try {
-      const existing = JSON.parse(localStorage.getItem('library_space_bookings') || '[]');
-      localStorage.setItem('library_space_bookings', JSON.stringify([newBooking, ...existing]));
-    } catch (saveErr) {
-      console.warn('Could not persist booking to localStorage:', saveErr);
-    }
+      const created = await apiFetch('/bookings', {
+        method: 'POST',
+        body: JSON.stringify({
+          spaceId: Number(space),
+          date,
+          startTime,
+          endTime,
+          attendees: Number(attendees) || 1,
+          purpose: purpose.trim() || undefined,
+        }),
+      });
 
-    setBookingSuccess(newBooking);
-    // Reset form fields
-    setSpace('');
-    setDate('');
-    setStartTime('');
-    setEndTime('');
-    setPurpose('');
+      setBookingSuccess({
+        id: created.id,
+        spaceName: created.space?.name || spaces.find((s) => String(s.id) === String(space))?.name || `Space #${space}`,
+        date: String(created.date || date).slice(0, 10),
+        startTime: created.startTime || startTime,
+        endTime: created.endTime || endTime,
+        attendees: created.attendees ?? attendees,
+        purpose: created.purpose || purpose.trim() || 'General Study',
+      });
+
+      setSpace('');
+      setDate('');
+      setStartTime('');
+      setEndTime('');
+      setPurpose('');
+    } catch (err) {
+      setError(err.message || 'Unable to submit booking.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleBookAnother = () => {
@@ -125,7 +142,7 @@ export default function SpaceBookingPage() {
           </div>
 
           <p className="confirmation-notice">
-            A confirmation has been saved to your account. Please present this reference when checking in at the front desk.
+            Your reservation has been saved. Please present this reference when checking in at the front desk.
           </p>
 
           <button
@@ -160,9 +177,9 @@ export default function SpaceBookingPage() {
                 required
               >
                 <option value="">-- Choose a Study Space or Room --</option>
-                {AVAILABLE_SPACES.map((s) => (
+                {spaces.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name}
+                    {s.name} {s.location ? `(${s.location} · Cap ${s.capacity})` : ''}
                   </option>
                 ))}
               </select>
@@ -221,7 +238,7 @@ export default function SpaceBookingPage() {
                 id="attendees"
                 type="number"
                 min="1"
-                max="30"
+                max="100"
                 className="form-input"
                 value={attendees}
                 onChange={(e) => setAttendees(parseInt(e.target.value, 10) || 1)}
@@ -242,8 +259,8 @@ export default function SpaceBookingPage() {
               />
             </div>
 
-            <button type="submit" className="booking-submit-btn">
-              Confirm Reservation
+            <button type="submit" className="booking-submit-btn" disabled={submitting}>
+              {submitting ? 'Reserving...' : 'Confirm Reservation'}
             </button>
           </form>
         </div>

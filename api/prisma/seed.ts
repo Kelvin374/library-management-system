@@ -10,6 +10,16 @@ const genres = [
   { name: "Non-Fiction", slug: "non-fiction" },
 ];
 
+const spaces = [
+  { name: "Quiet Study Pod 1", slug: "quiet-pod-1", location: "Floor 1", capacity: 1, description: "Individual quiet study pod" },
+  { name: "Quiet Study Pod 2", slug: "quiet-pod-2", location: "Floor 1", capacity: 1, description: "Individual quiet study pod" },
+  { name: "Group Study Room A", slug: "group-room-a", location: "Floor 2", capacity: 6, description: "Collaborative group study room" },
+  { name: "Group Study Room B", slug: "group-room-b", location: "Floor 2", capacity: 8, description: "Collaborative group study room" },
+  { name: "Multimedia & Audio Studio", slug: "multimedia-studio", location: "Floor 3", capacity: 4, description: "Audio and multimedia production studio" },
+  { name: "Conference & Seminar Hall", slug: "conference-hall", location: "Floor 3", capacity: 30, description: "Large presentation and seminar space" },
+  { name: "Silent Individual Research Carrel", slug: "silent-carrel", location: "Floor 4", capacity: 1, description: "Silent research carrel" },
+];
+
 const books = [
   // Science Fiction
   { title: "Dune", author: "Frank Herbert", isbn: "9780441013593", genre: "science-fiction" },
@@ -42,6 +52,19 @@ async function main() {
       create: g,
     });
     genreIds[genre.slug] = genre.id;
+  }
+
+  for (const s of spaces) {
+    await prisma.space.upsert({
+      where: { slug: s.slug },
+      update: {
+        name: s.name,
+        location: s.location,
+        capacity: s.capacity,
+        description: s.description,
+      },
+      create: s,
+    });
   }
 
   for (const b of books) {
@@ -105,7 +128,7 @@ async function main() {
     });
   }
 
-  console.log(`Seeded ${genres.length} genres, ${books.length} books, 2 users, and ${sampleBooks.length} reviews.`);
+  console.log(`Seeded ${genres.length} genres, ${spaces.length} spaces, ${books.length} books, 2 users, and ${sampleBooks.length} reviews.`);
 }
 
 main()

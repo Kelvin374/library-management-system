@@ -1,22 +1,39 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useReadingList } from '../context/ReadingListContext';
+import { apiFetch, getStoredToken } from '../utils/api';
 
 export default function ReadingListPage() {
   const { readingList, removeBook, clearList } = useReadingList();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
   const [borrowSuccess, setBorrowSuccess] = useState(false);
   const navigate = useNavigate();
 
-  const handleBorrowAll = () => {
-    const token = localStorage.getItem('token');
+  const handleBorrowAll = async () => {
+    const token = getStoredToken();
     if (!token) {
-      // Direct them to login before borrowing
       navigate('/login', { state: { from: { pathname: '/reading-list' } } });
       return;
     }
 
-    setBorrowSuccess(true);
-    clearList();
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      await apiFetch('/borrow-requests', {
+        method: 'POST',
+        body: JSON.stringify({
+          bookIds: readingList.map((book) => book.id),
+        }),
+      });
+      setBorrowSuccess(true);
+      clearList();
+    } catch (err) {
+      setError(err.message || 'Unable to submit borrow request.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -35,6 +52,7 @@ export default function ReadingListPage() {
               type="button"
               className="clear-list-btn"
               onClick={clearList}
+              disabled={submitting}
             >
               Clear List
             </button>
@@ -42,12 +60,23 @@ export default function ReadingListPage() {
               type="button"
               className="borrow-all-btn"
               onClick={handleBorrowAll}
+              disabled={submitting}
             >
-              Borrow All ({readingList.length})
+              {submitting ? 'Submitting...' : `Borrow All (${readingList.length})`}
             </button>
           </div>
         )}
       </div>
+
+      {error && (
+        <div className="error-banner" role="alert">
+          <span className="error-icon" aria-hidden="true">⚠️</span>
+          <div className="error-content">
+            <h3>Borrow Request Failed</h3>
+            <p>{error}</p>
+          </div>
+        </div>
+      )}
 
       {borrowSuccess && (
         <div className="borrow-success-banner">
@@ -55,7 +84,7 @@ export default function ReadingListPage() {
           <div>
             <h3>Borrow Request Submitted!</h3>
             <p>
-              Your request for the saved books has been logged. Pick up your physical copies at the library circulation desk.
+              Your request for the saved books has been sent to the librarian for approval. Pick up your physical copies once approved.
             </p>
           </div>
           <button
